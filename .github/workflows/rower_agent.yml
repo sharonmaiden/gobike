@@ -1,0 +1,35 @@
+name: 🚴 Agent Rowerowy — Tłuczań
+
+on:
+  # Codziennie o 7:00 czasu polskiego (GitHub Actions używa UTC, Polska = UTC+1 lub UTC+2 latem)
+  # Zima (UTC+1): 6:00 UTC = 7:00 PL
+  # Lato  (UTC+2): 5:00 UTC = 7:00 PL
+  # Ustawiamy 5:00 UTC żeby działało przez cały rok (latem idealnie, zimą o 6:00)
+  schedule:
+    - cron: '0 5 * * *'
+
+  # Możliwość ręcznego uruchomienia z poziomu GitHub
+  workflow_dispatch:
+
+jobs:
+  wyslij-raport:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Pobierz kod
+        uses: actions/checkout@v4
+
+      - name: 🐍 Ustaw Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 📦 Zainstaluj zależności
+        run: pip install requests
+
+      - name: 🚴 Uruchom agenta rowerowego
+        env:
+          GMAIL_USER:         ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          REPORT_EMAIL:       ${{ secrets.REPORT_EMAIL }}
+        run: python rower_agent.py
