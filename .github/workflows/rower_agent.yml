@@ -1,18 +1,45 @@
 name: 🚴 Agent Rowerowy — Tłuczań
 
 on:
-  # Codziennie o 7:00 czasu polskiego (GitHub Actions używa UTC, Polska = UTC+1 lub UTC+2 latem)
-  # Zima (UTC+1): 6:00 UTC = 7:00 PL
-  # Lato  (UTC+2): 5:00 UTC = 7:00 PL
-  # Ustawiamy 5:00 UTC żeby działało przez cały rok (latem idealnie, zimą o 6:00)
+  # Raport codziennie o 6:30 czasu polskiego, przez cały rok.
+  # GitHub liczy cron w UTC, więc są dwa wpisy:
+  #   "30 4 * * *" = 6:30 latem (CEST, UTC+2)
+  #   "30 5 * * *" = 6:30 zimą  (CET,  UTC+1)
+  # Job "pora" przepuszcza tylko wpis pasujący do aktualnej pory roku,
+  # drugi przebieg kończy się jako "skipped".
+  # Uwaga: GitHub może opóźnić zaplanowane uruchomienie przy dużym obciążeniu.
   schedule:
-    - cron: '0 5 * * *'
+    - cron: "30 4 * * *"
+    - cron: "30 5 * * *"
 
   # Możliwość ręcznego uruchomienia z poziomu GitHub
   workflow_dispatch:
 
 jobs:
+  pora:
+    name: Sprawdź porę (lato/zima)
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          STREFA=$(TZ=Europe/Warsaw date +%Z)
+          CRON="${{ github.event.schedule }}"
+          if { [ "$STREFA" = "CEST" ] && [ "$CRON" = "30 4 * * *" ]; } || \
+             { [ "$STREFA" = "CET" ]  && [ "$CRON" = "30 5 * * *" ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Pomijam: wpis '$CRON' nie pasuje do obecnej strefy ($STREFA)."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
   wyslij-raport:
+    needs: pora
+    if: needs.pora.outputs.run == 'true'
     runs-on: ubuntu-latest
 
     steps:
